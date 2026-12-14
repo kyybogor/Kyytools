@@ -72,6 +72,7 @@ func NewEngine(cfg *models.AppConfig, store *storage.Storage, val *safety.ScopeV
 	e.RegisterModule(&PortScanModule{name: "port_scan_top", defaultPorts: []int{80, 443, 8080, 8443}})
 	e.RegisterModule(&PortScanModule{name: "port_scan_standard", defaultPorts: []int{21, 22, 25, 53, 80, 110, 143, 443, 465, 587, 993, 995, 3306, 3389, 5432, 6379, 8000, 8080, 8443, 8888}})
 	e.RegisterModule(&PortScanModule{name: "port_scan_extended", defaultPorts: top100Ports})
+	e.RegisterModule(&MobileScanModule{})
 
 	return e
 }

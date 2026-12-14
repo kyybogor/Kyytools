@@ -109,3 +109,13 @@ profiles:
     rate_limit: 25
     port_range: "80,443"
     is_default: false
+
+  - name: "mobile"
+    description: "Static analysis aplikasi mobile (.apk & .ipa Xcode Swift): manifest/Info.plist, ATS, debug flags, hardcoded secrets, dan URL tidak aman"
+    modules:
+      - "mobile_scan"
+    timeout_seconds: 120
+    concurrency: 5
+    rate_limit: 10
+    port_range: ""
+    is_default: false

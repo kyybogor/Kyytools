@@ -85,6 +85,7 @@ func RunInteractiveMenu(ctx context.Context, app *AppServices) {
 [10] Scan Profiles
 [11] Configuration
 [12] Help & Documentation
+[13] Mobile App Scan (.apk / .ipa)
  [0] Exit`)
 
 		fmt.Print("\n" + Bold("Select an option: "))
@@ -128,11 +129,15 @@ func RunInteractiveMenu(ctx context.Context, app *AppServices) {
 			showConfig(app)
 		case "12":
 			showDocumentation()
+		case "13":
+			fmt.Println("\n" + Bold(Cyan("=== [13] Mobile App Scan (.apk / .ipa Xcode Swift) ===")))
+			fmt.Println(Gray("Static analysis file .apk / .ipa: manifest/Info.plist, ATS, debug flags, hardcoded secrets, dan URL tidak aman."))
+			interactiveScanFlow(ctx, app, "mobile")
 		case "0", "exit", "quit":
 			fmt.Println("\nTerima kasih telah menggunakan " + Bold(Cyan("KyyTools Security Scanner")) + ". Tetap aman!")
 			return
 		default:
-			fmt.Println(Red("\nPilihan tidak valid. Silakan pilih angka [0-12]."))
+			fmt.Println(Red("\nPilihan tidak valid. Silakan pilih angka [0-13]."))
 		}
 
 		fmt.Println("\nTekan Enter untuk melanjutkan ke menu utama...")

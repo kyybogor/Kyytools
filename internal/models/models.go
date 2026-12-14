@@ -12,6 +12,7 @@ const (
 	TargetTypeIPv4   TargetType = "IPV4"
 	TargetTypeIPv6   TargetType = "IPV6"
 	TargetTypeURL    TargetType = "URL"
+	TargetTypeFile   TargetType = "FILE"
 )
 
 // Target holds normalized information about the scan target.

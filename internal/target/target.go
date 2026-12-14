@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -29,6 +31,28 @@ func (p *Parser) Parse(ctx context.Context, input string) (*models.Target, error
 	raw := strings.TrimSpace(input)
 	if raw == "" {
 		return nil, errors.New("input target tidak boleh kosong")
+	}
+
+	lower := strings.ToLower(raw)
+	if strings.HasSuffix(lower, ".apk") || strings.HasSuffix(lower, ".ipa") {
+		info, err := os.Stat(raw)
+		if err != nil {
+			return nil, fmt.Errorf("file tidak ditemukan: %w", err)
+		}
+		if info.IsDir() {
+			return nil, errors.New("target harus berupa file .apk atau .ipa, bukan direktori")
+		}
+		absPath, err := filepath.Abs(raw)
+		if err != nil {
+			absPath = raw
+		}
+		return &models.Target{
+			RawInput:     raw,
+			Type:         models.TargetTypeFile,
+			Host:         filepath.Base(raw),
+			CanonicalURL: absPath,
+			CreatedAt:    time.Now(),
+		}, nil
 	}
 
 	target := &models.Target{
