@@ -28,7 +28,7 @@ func NewParser(validator *safety.ScopeValidator) *Parser {
 
 // Parse extracts, normalizes, validates, and classifies a target string.
 func (p *Parser) Parse(ctx context.Context, input string) (*models.Target, error) {
-	raw := strings.TrimSpace(input)
+	raw := strings.Trim(strings.TrimSpace(input), "\"'")
 	if raw == "" {
 		return nil, errors.New("input target tidak boleh kosong")
 	}

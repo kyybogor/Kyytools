@@ -53,11 +53,46 @@ var (
 			rec:      "Jangan pernah menyertakan private key di dalam package aplikasi mobile.",
 		},
 		{
-			title:    "Hardcoded Stripe/GitHub Token",
+			title:    "Hardcoded Stripe/GitHub/JWT Token",
 			category: "Hardcoded Secret",
 			severity: models.SeverityHigh,
-			re:       regexp.MustCompile(`(sk_live_[0-9a-zA-Z]{24,}|ghp_[0-9a-zA-Z]{36})`),
-			rec:      "Revoke token yang terekspos dan simpan secret di server-side.",
+			re:       regexp.MustCompile(`(sk_live_[0-9a-zA-Z]{24,}|ghp_[0-9a-zA-Z]{36}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})`),
+			rec:      "Revoke token/JWT yang terekspos dan jangan simpan kredensial statis di client.",
+		},
+		{
+			title:    "Hardcoded Credentials in URL",
+			category: "Hardcoded Secret",
+			severity: models.SeverityCritical,
+			re:       regexp.MustCompile(`https?://[^/\s:@]+:[^/\s@]+@[a-zA-Z0-9.-]+`),
+			rec:      "Hapus username/password dari URL dan gunakan autentikasi token yang aman.",
+		},
+		{
+			title:    "Exposed Firebase / Supabase Backend URL",
+			category: "Backend Exposure",
+			severity: models.SeverityMedium,
+			re:       regexp.MustCompile(`https://[a-zA-Z0-9-]+\.(firebaseio\.com|supabase\.co)`),
+			rec:      "Pastikan Firebase Security Rules atau Supabase RLS aktif dan tidak mengizinkan akses publik.",
+		},
+		{
+			title:    "SSL/TLS Certificate Validation Bypass (MITM)",
+			category: "Insecure Communication",
+			severity: models.SeverityCritical,
+			re:       regexp.MustCompile(`(TrustAllCerts|X509TrustManager|allowsAnyHTTPSCertificate|onReceivedSslError|badCertificateCallback|kSecTrustResultProceed)`),
+			rec:      "Jangan menonaktifkan validasi sertifikat SSL/TLS; terapkan certificate pinning pada production.",
+		},
+		{
+			title:    "Weak Cryptography Algorithm (MD5/SHA1/DES/ECB)",
+			category: "Weak Cryptography",
+			severity: models.SeverityMedium,
+			re:       regexp.MustCompile(`\b(AES/ECB|DES/|DESede|Cipher\.getInstance\(["']AES["']\)|CCAlgorithm\(kCCAlgorithmDES\)|Insecure\.MD5|Insecure\.SHA1)\b`),
+			rec:      "Gunakan AES-GCM atau ChaCha20-Poly1305 untuk enkripsi dan SHA-256+ untuk hashing.",
+		},
+		{
+			title:    "Insecure WebView Configuration",
+			category: "Mobile Vulnerability",
+			severity: models.SeverityHigh,
+			re:       regexp.MustCompile(`(setAllowUniversalAccessFromFileURLs\(true\)|setAllowFileAccessFromFileURLs\(true\)|addJavascriptInterface)`),
+			rec:      "Nonaktifkan akses file universal di WebView dan batasi JavaScript bridge hanya untuk origin tepercaya.",
 		},
 		{
 			title:    "Cleartext HTTP URL",
@@ -65,6 +100,27 @@ var (
 			severity: models.SeverityMedium,
 			re:       regexp.MustCompile(`http://[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}[^\s"'<>]*`),
 			rec:      "Gunakan HTTPS (TLS) untuk seluruh endpoint API agar trafik tidak dapat disadap (MITM).",
+		},
+		{
+			title:    "Hardcoded Localhost / Dev Emulator URL (Bug)",
+			category: "Mobile Bug",
+			severity: models.SeverityMedium,
+			re:       regexp.MustCompile(`https?://(localhost|127\.0\.0\.1|10\.0\.2\.2)(:[0-9]+)?`),
+			rec:      "Ganti URL localhost/emulator dengan endpoint production/staging via environment config.",
+		},
+		{
+			title:    "Leftover Debug Log / Print Statement (Bug)",
+			category: "Mobile Bug",
+			severity: models.SeverityLow,
+			re:       regexp.MustCompile(`(?m)\b(NSLog|Log\.d|Log\.v|debugPrint|console\.log)\s*\(`),
+			rec:      "Hapus debug logging pada build release agar tidak membocorkan data atau membebani performa.",
+		},
+		{
+			title:    "Unresolved TODO / FIXME / BUG Marker",
+			category: "Mobile Bug",
+			severity: models.SeverityInfo,
+			re:       regexp.MustCompile(`(?i)\b(TODO|FIXME|HACK|XXX)\b[:\s].{3,60}`),
+			rec:      "Tinjau dan selesaikan marker TODO/FIXME sebelum rilis produksi.",
 		},
 	}
 
@@ -150,6 +206,18 @@ func (m *MobileScanModule) Run(ctx context.Context, target *models.Target, profi
 		if f.FileInfo().IsDir() {
 			continue
 		}
+		if f.UncompressedSize64 > 10<<20 {
+			findings = append(findings, models.Finding{
+				ModuleName:  m.Name(),
+				Title:       "Oversized Asset File (>10MB) (Bug)",
+				Category:    "Mobile Bug",
+				Severity:    models.SeverityLow,
+				Confidence:  models.ConfidenceCertain,
+				Description: fmt.Sprintf("File '%s' berukuran %.1f MB, berpotensi menyebabkan bloat/OOM.", f.Name, float64(f.UncompressedSize64)/(1024*1024)),
+				Evidence:    fmt.Sprintf("File: %s | Size: %d bytes", f.Name, f.UncompressedSize64),
+				Remediation: "Kompres atau pecah asset berukuran besar.",
+			})
+		}
 		if strings.Contains(f.Name, "libswift") || strings.Contains(f.Name, "Swift") {
 			hasSwift = true
 		}
@@ -165,6 +233,10 @@ func (m *MobileScanModule) Run(ctx context.Context, target *models.Target, profi
 			continue
 		}
 		content := string(data)
+		// ponytail: binary AndroidManifest.xml uses UTF-16LE; strip null bytes for XML/arsc so regexes match
+		if strings.HasSuffix(f.Name, ".xml") || strings.HasSuffix(f.Name, ".arsc") {
+			content = strings.ReplaceAll(content, "\x00", "")
+		}
 
 		rules := secretRules
 		if isIPA {

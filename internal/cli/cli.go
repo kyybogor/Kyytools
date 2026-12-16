@@ -150,7 +150,11 @@ func interactiveScanFlow(ctx context.Context, app *AppServices, defaultProfile s
 	reader := bufio.NewReader(os.Stdin)
 
 	fmt.Println("\n" + Bold(Cyan("=== Inisialisasi Sesi Scanning ===")))
-	fmt.Print("Masukkan target (contoh: example.com, 192.0.2.10, https://example.com): ")
+	if defaultProfile == "mobile" {
+		fmt.Print("Masukkan path file .apk / .ipa (contoh: C:\\app\\test.apk atau ./app.ipa): ")
+	} else {
+		fmt.Print("Masukkan target (contoh: example.com, 192.0.2.10, https://example.com): ")
+	}
 	input, _ := reader.ReadString('\n')
 	rawTarget := strings.TrimSpace(input)
 	if rawTarget == "" {
